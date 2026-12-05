@@ -2,6 +2,11 @@
    GEFIN - ESTILOS GLOBAIS
    ============================== */
 
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+
 :root {
   --cor-primaria: #16a34a;
   --cor-primaria-hover: #15803d;
