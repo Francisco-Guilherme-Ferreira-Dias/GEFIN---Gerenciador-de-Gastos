@@ -1,84 +1,254 @@
-/* ==============================
-   GEFIN - ESTILOS GLOBAIS
-   ============================== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* =====================================
+   GEFIN - TEMA PRINCIPAL
+   ===================================== */
 
 :root {
-  --cor-primaria: #16a34a;
+  --radius: 0.625rem;
+
+  --background: #f8fafc;
+  --foreground: #0f172a;
+
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+
+  --primary: #16a34a;
+  --primary-foreground: #ffffff;
+
+  --secondary: #f1f5f9;
+  --secondary-foreground: #1e293b;
+
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+
+  --accent: #dcfce7;
+  --accent-foreground: #166534;
+
+  --destructive: #dc2626;
+
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #16a34a;
+
+  /* Gráficos */
+
+  --chart-1: #16a34a;
+  --chart-2: #3b82f6;
+  --chart-3: #f59e0b;
+  --chart-4: #8b5cf6;
+  --chart-5: #dc2626;
+
+  /* Menu lateral */
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: #16a34a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #dcfce7;
+  --sidebar-accent-foreground: #166534;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #16a34a;
+
+  /* Compatibilidade com estilos antigos */
+
+  --cor-primaria: var(--primary);
   --cor-primaria-hover: #15803d;
 
-  --cor-fundo: #f8fafc;
-  --cor-card: #ffffff;
+  --cor-fundo: var(--background);
+  --cor-card: var(--card);
 
-  --cor-texto: #1e293b;
-  --cor-texto-secundario: #64748b;
+  --cor-texto: var(--foreground);
+  --cor-texto-secundario: var(--muted-foreground);
 
-  --cor-borda: #e2e8f0;
+  --cor-borda: var(--border);
 
   --cor-receita: #16a34a;
   --cor-gasto: #dc2626;
   --cor-alerta: #f59e0b;
 
-  --sombra-card: 0 2px 8px rgba(0, 0, 0, 0.06);
+  --sombra-card: 0 1px 3px rgba(15, 23, 42, 0.06);
 }
 
-/* RESET BÁSICO */
+/* =====================================
+   INTEGRAÇÃO COM TAILWIND CSS
+   ===================================== */
 
-* {
-  box-sizing: border-box;
+@theme inline {
+  --font-sans: "Inter", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-html {
-  font-family:
-    Inter,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+/* =====================================
+   MODO ESCURO
+   ===================================== */
+
+.dark {
+  --background: #0f172a;
+  --foreground: #f8fafc;
+
+  --card: #1e293b;
+  --card-foreground: #f8fafc;
+
+  --popover: #1e293b;
+  --popover-foreground: #f8fafc;
+
+  --primary: #16a34a;
+  --primary-foreground: #ffffff;
+
+  --secondary: #334155;
+  --secondary-foreground: #f8fafc;
+
+  --muted: #334155;
+  --muted-foreground: #94a3b8;
+
+  --accent: #14532d;
+  --accent-foreground: #dcfce7;
+
+  --destructive: #dc2626;
+
+  --border: #334155;
+  --input: #475569;
+  --ring: #22c55e;
+
+  --chart-1: #22c55e;
+  --chart-2: #60a5fa;
+  --chart-3: #fbbf24;
+  --chart-4: #a78bfa;
+  --chart-5: #f87171;
+
+  --sidebar: #1e293b;
+  --sidebar-foreground: #e2e8f0;
+  --sidebar-primary: #16a34a;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #14532d;
+  --sidebar-accent-foreground: #dcfce7;
+  --sidebar-border: #334155;
+  --sidebar-ring: #22c55e;
+
+  --cor-receita: #4ade80;
+  --cor-gasto: #f87171;
+
+  --sombra-card: 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
-body {
-  margin: 0;
+/* =====================================
+   ESTILOS GLOBAIS
+   ===================================== */
 
-  background-color: var(--cor-fundo);
-  color: var(--cor-texto);
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+    box-sizing: border-box;
+  }
 
-  min-width: 320px;
-  min-height: 100vh;
-}
+  html {
+    font-family: "Inter", system-ui, sans-serif;
+  }
 
-/* TÍTULOS */
+  body {
+    @apply bg-background text-foreground antialiased;
 
-h1,
-h2,
-h3 {
-  color: var(--cor-texto);
-}
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+  }
 
-/* BOTÕES */
+  #app {
+    min-height: 100vh;
+  }
 
-button {
-  font-family: inherit;
-  cursor: pointer;
-  transition:
-    background-color 0.2s,
-    border-color 0.2s,
-    transform 0.1s;
-}
+  h1 {
+    @apply text-3xl font-bold tracking-tight;
+  }
 
-button:active {
-  transform: scale(0.98);
-}
+  h2 {
+    @apply text-xl font-semibold tracking-tight;
+  }
 
-/* INPUTS */
+  h3 {
+    @apply text-lg font-semibold;
+  }
 
-input,
-select {
-  font-family: inherit;
-}
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
 
-/* LINKS */
+  button:disabled {
+    cursor: not-allowed;
+  }
 
-a {
-  color: inherit;
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  a {
+    color: inherit;
+  }
+
+  ::selection {
+    background-color: var(--accent);
+    color: var(--accent-foreground);
+  }
 }

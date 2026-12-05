@@ -1,5 +1,8 @@
+
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, computed } from 'vue'
+
+import { Button } from '@/components/ui/button'
 
 import {
   buscarReceitas,
@@ -8,173 +11,60 @@ import {
   excluirReceita,
 } from '../services/receitasService'
 
-// Lista das receitas
+// =====================================
+// ESTADOS DA TELA
+// =====================================
+
 const receitas = ref([])
 
-// Controle da tela
 const carregando = ref(true)
+const salvando = ref(false)
+const excluindoId = ref(null)
 const erro = ref(null)
+const erroConsulta = ref(false)
 
-// Formulário
 const mostrarFormulario = ref(false)
-
-// ID da receita sendo editada
 const receitaEditandoId = ref(null)
 
-// Dados do formulário
-const novaReceita = ref({
-  descricao: '',
-  valor: null,
-  data: '',
+// =====================================
+// FORMULÁRIO
+// =====================================
+
+function criarFormularioVazio() {
+  return {
+    descricao: '',
+    valor: null,
+    data: '',
+  }
+}
+
+const novaReceita = ref(criarFormularioVazio())
+
+// =====================================
+// INDICADORES
+// =====================================
+
+const totalReceitas = computed(() => {
+  return receitas.value.reduce(
+    (total, receita) => total + Number(receita.valor),
+    0
+  )
 })
 
+const quantidadeReceitas = computed(() => {
+  return receitas.value.length
+})
 
-// -------------------------
-// BUSCAR RECEITAS
-// -------------------------
+const operacaoEmAndamento = computed(() => {
+  return salvando.value || excluindoId.value !== null
+})
 
-async function carregarReceitas() {
-  try {
-    carregando.value = true
-    erro.value = null
-
-    receitas.value = await buscarReceitas()
-
-  } catch (error) {
-    erro.value = error.message
-
-  } finally {
-    carregando.value = false
-  }
-}
-
-
-// -------------------------
-// NOVA RECEITA
-// -------------------------
-
-function abrirNovaReceita() {
-  receitaEditandoId.value = null
-
-  novaReceita.value = {
-    descricao: '',
-    valor: null,
-    data: '',
-  }
-
-  mostrarFormulario.value = true
-}
-
-
-// -------------------------
-// EDITAR RECEITA
-// -------------------------
-
-function editarReceita(receita) {
-  receitaEditandoId.value = receita.id
-
-  novaReceita.value = {
-    descricao: receita.descricao,
-    valor: receita.valor,
-    data: receita.data.substring(0, 10),
-  }
-
-  mostrarFormulario.value = true
-}
-
-
-// -------------------------
-// SALVAR
-// -------------------------
-
-async function salvarReceita() {
-  try {
-    erro.value = null
-
-    const receita = {
-      descricao: novaReceita.value.descricao,
-      valor: Number(novaReceita.value.valor),
-      data: novaReceita.value.data,
-    }
-
-    // Se existe ID, estamos editando
-    if (receitaEditandoId.value !== null) {
-
-      await atualizarReceita(
-        receitaEditandoId.value,
-        receita
-      )
-
-    } else {
-
-      // Caso contrário, estamos cadastrando
-      await criarReceita(receita)
-    }
-
-    limparFormulario()
-
-    await carregarReceitas()
-
-  } catch (error) {
-    erro.value = error.message
-  }
-}
-
-
-// -------------------------
-// EXCLUIR
-// -------------------------
-
-async function removerReceita(receita) {
-
-  const confirmou = window.confirm(
-    `Deseja realmente excluir a receita "${receita.descricao}"?`
-  )
-
-  if (!confirmou) {
-    return
-  }
-
-  try {
-    erro.value = null
-
-    await excluirReceita(receita.id)
-
-    await carregarReceitas()
-
-  } catch (error) {
-    erro.value = error.message
-  }
-}
-
-
-// -------------------------
-// FORMULÁRIO
-// -------------------------
-
-function limparFormulario() {
-
-  novaReceita.value = {
-    descricao: '',
-    valor: null,
-    data: '',
-  }
-
-  receitaEditandoId.value = null
-  mostrarFormulario.value = false
-}
-
-function cancelarCadastro() {
-  limparFormulario()
-}
-
-
-// -------------------------
+// =====================================
 // FORMATAÇÃO
-// -------------------------
+// =====================================
 
 function formatarMoeda(valor) {
-  return valor.toLocaleString('pt-BR', {
+  return Number(valor ?? 0).toLocaleString('pt-BR', {
     style: 'currency',
     currency: 'BRL',
   })
@@ -186,136 +76,475 @@ function formatarData(data) {
   })
 }
 
+// =====================================
+// CONSULTA DAS RECEITAS
+// =====================================
 
-// Carrega quando a página abre
+async function carregarReceitas() {
+  try {
+    carregando.value = true
+    erro.value = null
+    erroConsulta.value = false
+
+    receitas.value = await buscarReceitas()
+
+  } catch (error) {
+    erroConsulta.value = true
+
+    erro.value =
+      error.message || 'Não foi possível carregar as receitas.'
+
+  } finally {
+    carregando.value = false
+  }
+}
+
+// =====================================
+// CADASTRO
+// =====================================
+
+function abrirNovaReceita() {
+  if (operacaoEmAndamento.value) return
+
+  receitaEditandoId.value = null
+  novaReceita.value = criarFormularioVazio()
+
+  erro.value = null
+  mostrarFormulario.value = true
+}
+
+// =====================================
+// EDIÇÃO
+// =====================================
+
+function editarReceita(receita) {
+  if (operacaoEmAndamento.value) return
+
+  receitaEditandoId.value = receita.id
+
+  novaReceita.value = {
+    descricao: receita.descricao,
+    valor: receita.valor,
+    data: receita.data.substring(0, 10),
+  }
+
+  erro.value = null
+  mostrarFormulario.value = true
+}
+
+// =====================================
+// SALVAMENTO
+// =====================================
+
+async function salvarReceita() {
+  if (operacaoEmAndamento.value) return
+
+  try {
+    salvando.value = true
+    erro.value = null
+
+    const receita = {
+      descricao: novaReceita.value.descricao,
+      valor: Number(novaReceita.value.valor),
+      data: novaReceita.value.data,
+    }
+
+    if (receitaEditandoId.value !== null) {
+
+      await atualizarReceita(
+        receitaEditandoId.value,
+        receita
+      )
+
+    } else {
+
+      await criarReceita(receita)
+
+    }
+
+    limparFormulario()
+
+    await carregarReceitas()
+
+  } catch (error) {
+    erro.value =
+      error.message || 'Não foi possível salvar a receita.'
+
+  } finally {
+    salvando.value = false
+  }
+}
+
+// =====================================
+// LIMPEZA DO FORMULÁRIO
+// =====================================
+
+function limparFormulario() {
+  novaReceita.value = criarFormularioVazio()
+
+  receitaEditandoId.value = null
+  mostrarFormulario.value = false
+}
+
+function cancelarCadastro() {
+  if (salvando.value) return
+
+  limparFormulario()
+  erro.value = null
+}
+
+// =====================================
+// EXCLUSÃO
+// =====================================
+
+async function removerReceita(receita) {
+  if (operacaoEmAndamento.value) return
+
+  const confirmou = window.confirm(
+    `Deseja realmente excluir a receita "${receita.descricao}"?`
+  )
+
+  if (!confirmou) return
+
+  try {
+    excluindoId.value = receita.id
+    erro.value = null
+
+    await excluirReceita(receita.id)
+
+    if (receitaEditandoId.value === receita.id) {
+      limparFormulario()
+    }
+
+    await carregarReceitas()
+
+  } catch (error) {
+    erro.value =
+      error.message || 'Não foi possível excluir a receita.'
+
+  } finally {
+    excluindoId.value = null
+  }
+}
+
+// =====================================
+// CICLO DE VIDA
+// =====================================
+
 onMounted(() => {
   carregarReceitas()
 })
 </script>
 
-
 <template>
-
-  <main class="receitas">
+  <div class="space-y-6">
 
     <!-- CABEÇALHO -->
 
-    <div class="cabecalho">
-
+    <section
+      class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+    >
       <div>
+        <h1 class="text-3xl font-bold tracking-tight">
+          Receitas
+        </h1>
 
-        <h1>Receitas</h1>
-
-        <p>
-          Gerencie suas receitas cadastradas.
+        <p class="mt-1 text-sm text-muted-foreground">
+          Acompanhe e gerencie suas entradas financeiras.
         </p>
-
       </div>
 
-      <button
-        class="botao-novo"
+      <Button
+        class="gap-2"
+        :disabled="operacaoEmAndamento"
         @click="abrirNovaReceita"
       >
-        + Nova receita
-      </button>
+        <svg
+          class="h-4 w-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          aria-hidden="true"
+        >
+          <path d="M12 5v14M5 12h14" />
+        </svg>
 
-    </div>
+        Nova receita
+      </Button>
 
+    </section>
+
+    <!-- INDICADORES -->
+
+    <section
+      v-if="!carregando && !erroConsulta"
+      class="grid grid-cols-1 gap-4 sm:grid-cols-2"
+    >
+
+      <!-- TOTAL DE RECEITAS -->
+
+      <article
+        class="rounded-xl border bg-card p-5 shadow-sm"
+      >
+        <div class="flex items-center justify-between gap-3">
+
+          <h2 class="text-sm font-medium text-muted-foreground">
+            Total de receitas cadastradas
+          </h2>
+
+          <div
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-500/10 text-[var(--cor-receita)]"
+          >
+            <svg
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m3 17 6-6 4 4 8-8" />
+              <path d="M15 7h6v6" />
+            </svg>
+          </div>
+
+        </div>
+
+        <p
+          class="mt-4 break-words text-2xl font-bold tracking-tight text-[var(--cor-receita)]"
+        >
+          {{ formatarMoeda(totalReceitas) }}
+        </p>
+
+        <p class="mt-2 text-xs text-muted-foreground">
+          Soma das receitas retornadas pela API
+        </p>
+
+      </article>
+
+      <!-- QUANTIDADE DE REGISTROS -->
+
+      <article
+        class="rounded-xl border bg-card p-5 shadow-sm"
+      >
+        <div class="flex items-center justify-between gap-3">
+
+          <h2 class="text-sm font-medium text-muted-foreground">
+            Quantidade de registros
+          </h2>
+
+          <div
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500"
+          >
+            <svg
+              class="h-5 w-5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="5" y="3" width="14" height="18" rx="2" />
+              <path d="M9 8h6M9 12h6M9 16h4" />
+            </svg>
+          </div>
+
+        </div>
+
+        <p class="mt-4 text-2xl font-bold tracking-tight">
+          {{ quantidadeReceitas }}
+        </p>
+
+        <p class="mt-2 text-xs text-muted-foreground">
+          Receitas cadastradas
+        </p>
+
+      </article>
+
+    </section>
+
+    <!-- MENSAGEM DE ERRO -->
+
+    <section
+      v-if="erro"
+      role="alert"
+      class="rounded-xl border border-red-500/20 bg-red-500/5 p-4"
+    >
+      <p class="text-sm font-semibold text-[var(--cor-gasto)]">
+        Ocorreu um problema
+      </p>
+
+      <p class="mt-1 text-sm text-muted-foreground">
+        {{ erro }}
+      </p>
+    </section>
 
     <!-- FORMULÁRIO -->
 
     <section
       v-if="mostrarFormulario"
-      class="formulario"
+      class="rounded-xl border bg-card p-6 shadow-sm"
     >
+      <div class="flex items-start justify-between gap-4">
 
-      <h2>
-        {{
-          receitaEditandoId !== null
-            ? 'Editar receita'
-            : 'Nova receita'
-        }}
-      </h2>
-
-      <form @submit.prevent="salvarReceita">
-
-        <!-- DESCRIÇÃO -->
-
-        <div class="campo">
-
-          <label for="descricao">
-            Descrição
-          </label>
-
-          <input
-            id="descricao"
-            v-model="novaReceita.descricao"
-            type="text"
-            required
-          />
-
-        </div>
-
-
-        <!-- VALOR -->
-
-        <div class="campo">
-
-          <label for="valor">
-            Valor
-          </label>
-
-          <input
-            id="valor"
-            v-model="novaReceita.valor"
-            type="number"
-            step="0.01"
-            min="0.01"
-            required
-          />
-
-        </div>
-
-
-        <!-- DATA -->
-
-        <div class="campo">
-
-          <label for="data">
-            Data
-          </label>
-
-          <input
-            id="data"
-            v-model="novaReceita.data"
-            type="date"
-            required
-          />
-
-        </div>
-
-
-        <!-- BOTÕES -->
-
-        <div class="botoes-formulario">
-
-          <button
-            type="submit"
-            class="botao-salvar"
-          >
+        <div>
+          <h2 class="text-lg font-semibold">
             {{
               receitaEditandoId !== null
-                ? 'Salvar alterações'
-                : 'Salvar'
+                ? 'Editar receita'
+                : 'Nova receita'
             }}
-          </button>
+          </h2>
 
-          <button
+          <p class="mt-1 text-sm text-muted-foreground">
+            Preencha as informações da entrada financeira.
+          </p>
+        </div>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label="Fechar formulário"
+          :disabled="salvando"
+          @click="cancelarCadastro"
+        >
+          <svg
+            class="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="m6 6 12 12M18 6 6 18" />
+          </svg>
+        </Button>
+
+      </div>
+
+      <form
+        class="mt-6"
+        @submit.prevent="salvarReceita"
+      >
+
+        <fieldset
+          :disabled="operacaoEmAndamento"
+          class="grid grid-cols-1 gap-5 md:grid-cols-2 disabled:opacity-60"
+        >
+
+          <!-- DESCRIÇÃO -->
+
+          <div class="flex flex-col gap-2 md:col-span-2">
+
+            <label
+              for="descricao"
+              class="text-sm font-medium"
+            >
+              Descrição
+            </label>
+
+            <input
+              id="descricao"
+              v-model="novaReceita.descricao"
+              type="text"
+              placeholder="Ex.: Salário mensal"
+              required
+              class="h-10 w-full rounded-lg border border-input bg-background px-3 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/30"
+            />
+
+          </div>
+
+          <!-- VALOR -->
+
+          <div class="flex flex-col gap-2">
+
+            <label
+              for="valor"
+              class="text-sm font-medium"
+            >
+              Valor
+            </label>
+
+            <div class="relative">
+
+              <span
+                class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground"
+              >
+                R$
+              </span>
+
+              <input
+                id="valor"
+                v-model="novaReceita.valor"
+                type="number"
+                step="0.01"
+                min="0.01"
+                placeholder="0,00"
+                required
+                class="h-10 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-sm outline-none focus:ring-2 focus:ring-ring/30"
+              />
+
+            </div>
+
+          </div>
+
+          <!-- DATA -->
+
+          <div class="flex flex-col gap-2">
+
+            <label
+              for="data"
+              class="text-sm font-medium"
+            >
+              Data
+            </label>
+
+            <input
+              id="data"
+              v-model="novaReceita.data"
+              type="date"
+              required
+              class="h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/30"
+            />
+
+          </div>
+
+        </fieldset>
+
+        <!-- BOTÕES DO FORMULÁRIO -->
+
+        <div
+          class="mt-6 flex flex-wrap justify-end gap-3 border-t pt-5"
+        >
+          <Button
             type="button"
+            variant="outline"
+            :disabled="salvando"
             @click="cancelarCadastro"
           >
             Cancelar
-          </button>
+          </Button>
+
+          <Button
+            type="submit"
+            :disabled="operacaoEmAndamento"
+          >
+            {{
+              salvando
+                ? 'Salvando...'
+                : receitaEditandoId !== null
+                  ? 'Salvar alterações'
+                  : 'Salvar receita'
+            }}
+          </Button>
 
         </div>
 
@@ -323,220 +552,273 @@ onMounted(() => {
 
     </section>
 
-
-    <!-- ERRO -->
-
-    <p
-      v-if="erro"
-      class="erro"
-    >
-      {{ erro }}
-    </p>
-
-
     <!-- CARREGAMENTO -->
 
-    <p v-if="carregando">
-      Carregando receitas...
-    </p>
+    <section
+      v-if="carregando"
+      role="status"
+      class="animate-pulse space-y-4 rounded-xl border bg-card p-6"
+    >
+      <span class="sr-only">
+        Carregando receitas...
+      </span>
 
+      <div class="h-5 w-40 rounded bg-muted"></div>
 
-    <!-- SEM RECEITAS -->
+      <div
+        v-for="item in 5"
+        :key="item"
+        class="h-12 w-full rounded bg-muted"
+      ></div>
 
-    <p v-else-if="receitas.length === 0">
-      Nenhuma receita cadastrada.
-    </p>
+    </section>
 
+    <!-- ERRO DE CONSULTA -->
 
-    <!-- TABELA -->
+    <section
+      v-else-if="erroConsulta"
+      class="flex min-h-64 flex-col items-center justify-center gap-3 rounded-xl border bg-card p-6 text-center shadow-sm"
+    >
+      <p class="font-semibold">
+        Não foi possível exibir as receitas
+      </p>
 
-    <div
+      <p class="text-sm text-muted-foreground">
+        Tente carregar os registros novamente.
+      </p>
+
+      <Button
+        variant="outline"
+        :disabled="operacaoEmAndamento"
+        @click="carregarReceitas"
+      >
+        Tentar novamente
+      </Button>
+    </section>
+
+    <!-- LISTA DE RECEITAS -->
+
+    <section
       v-else
-      class="tabela-container"
+      class="overflow-hidden rounded-xl border bg-card shadow-sm"
     >
 
-      <table>
+      <!-- CABEÇALHO DA TABELA -->
 
-        <thead>
+      <div class="flex flex-wrap items-center justify-between gap-3 p-5">
 
-          <tr>
-            <th>Descrição</th>
-            <th>Data</th>
-            <th>Valor</th>
-            <th>Ações</th>
-          </tr>
+        <div>
+          <h2 class="text-lg font-semibold">
+            Receitas cadastradas
+          </h2>
 
-        </thead>
+          <p class="mt-1 text-sm text-muted-foreground">
+            Consulte e gerencie seus registros.
+          </p>
+        </div>
 
-        <tbody>
+        <span
+          class="rounded-full bg-muted px-3 py-1 text-xs font-medium text-muted-foreground"
+        >
+          {{ quantidadeReceitas }}
+          {{ quantidadeReceitas === 1 ? 'registro' : 'registros' }}
+        </span>
 
-          <tr
-            v-for="receita in receitas"
-            :key="receita.id"
+      </div>
+
+      <!-- ESTADO VAZIO -->
+
+      <div
+        v-if="receitas.length === 0"
+        class="flex min-h-72 flex-col items-center justify-center gap-3 border-t p-6 text-center"
+      >
+
+        <div
+          class="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/10"
+        >
+          <svg
+            class="h-8 w-8 text-[var(--cor-receita)]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
           >
+            <rect x="3" y="5" width="18" height="14" rx="3" />
+            <path d="M21 10h-5a2 2 0 0 0 0 4h5" />
+          </svg>
+        </div>
 
-            <td>
-              {{ receita.descricao }}
-            </td>
+        <p class="font-semibold">
+          Nenhuma receita cadastrada
+        </p>
 
-            <td>
-              {{ formatarData(receita.data) }}
-            </td>
+        <p class="max-w-sm text-sm text-muted-foreground">
+          Cadastre uma receita para começar a acompanhar
+          suas entradas financeiras.
+        </p>
 
-            <td>
-              {{ formatarMoeda(receita.valor) }}
-            </td>
+        <Button
+          class="mt-2"
+          :disabled="operacaoEmAndamento"
+          @click="abrirNovaReceita"
+        >
+          + Adicionar receita
+        </Button>
 
-            <td class="acoes">
+      </div>
 
-              <button
-                @click="editarReceita(receita)"
+      <!-- TABELA -->
+
+      <div
+        v-else
+        class="overflow-x-auto"
+      >
+        <table class="w-full min-w-[550px] text-sm">
+
+          <thead
+            class="border-y bg-muted/50 text-muted-foreground"
+          >
+            <tr>
+
+              <th class="px-5 py-3 text-left font-medium">
+                Descrição
+              </th>
+
+              <th class="px-5 py-3 text-left font-medium">
+                Data
+              </th>
+
+              <th class="px-5 py-3 text-right font-medium">
+                Valor
+              </th>
+
+              <th class="px-5 py-3 text-right font-medium">
+                Ações
+              </th>
+
+            </tr>
+          </thead>
+
+          <tbody>
+
+            <tr
+              v-for="receita in receitas"
+              :key="receita.id"
+              class="border-b transition-colors last:border-0 hover:bg-muted/40"
+            >
+
+              <!-- DESCRIÇÃO -->
+
+              <td class="px-5 py-4 font-medium">
+                {{ receita.descricao }}
+              </td>
+
+              <!-- DATA -->
+
+              <td
+                class="whitespace-nowrap px-5 py-4 text-muted-foreground"
               >
-                Editar
-              </button>
+                {{ formatarData(receita.data) }}
+              </td>
 
-              <button
-                @click="removerReceita(receita)"
+              <!-- VALOR -->
+
+              <td
+                class="whitespace-nowrap px-5 py-4 text-right font-semibold tabular-nums text-[var(--cor-receita)]"
               >
-                Excluir
-              </button>
+                {{ formatarMoeda(receita.valor) }}
+              </td>
 
-            </td>
+              <!-- AÇÕES -->
 
-          </tr>
+              <td class="px-5 py-4">
 
-        </tbody>
+                <div class="flex justify-end gap-2">
 
-      </table>
+                  <!-- EDITAR -->
 
-    </div>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    title="Editar receita"
+                    :aria-label="`Editar ${receita.descricao}`"
+                    :disabled="operacaoEmAndamento"
+                    @click="editarReceita(receita)"
+                  >
+                    <svg
+                      class="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m16 3 5 5" />
+                      <path d="M4 20l4-1L21 6a2.8 2.8 0 0 0-4-4L4 15Z" />
+                    </svg>
+                  </Button>
 
-  </main>
+                  <!-- EXCLUIR -->
 
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    class="text-[var(--cor-gasto)] hover:bg-red-500/10 hover:text-[var(--cor-gasto)]"
+                    title="Excluir receita"
+                    :aria-label="`Excluir ${receita.descricao}`"
+                    :disabled="operacaoEmAndamento"
+                    @click="removerReceita(receita)"
+                  >
+
+                    <svg
+                      v-if="excluindoId === receita.id"
+                      class="h-4 w-4 animate-spin"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      aria-hidden="true"
+                    >
+                      <path d="M21 12a9 9 0 1 1-9-9" />
+                    </svg>
+
+                    <svg
+                      v-else
+                      class="h-4 w-4"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M3 6h18" />
+                      <path d="M8 6V3h8v3" />
+                      <path d="m5 6 1 15h12l1-15" />
+                      <path d="M10 10v7M14 10v7" />
+                    </svg>
+
+                  </Button>
+
+                </div>
+
+              </td>
+
+            </tr>
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </section>
+
+  </div>
 </template>
-
-
-<style scoped>
-
-.receitas {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 40px 20px;
-}
-
-
-/* CABEÇALHO */
-
-.cabecalho {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 30px;
-}
-
-.cabecalho h1 {
-  margin-bottom: 5px;
-}
-
-.cabecalho p {
-  margin-top: 0;
-}
-
-.botao-novo {
-  padding: 10px 18px;
-  border: none;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-
-/* FORMULÁRIO */
-
-.formulario {
-  margin-bottom: 30px;
-  padding: 25px;
-  border: 1px solid #ddd;
-  border-radius: 10px;
-}
-
-.formulario h2 {
-  margin-top: 0;
-}
-
-.campo {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  margin-bottom: 15px;
-}
-
-.campo input {
-  padding: 10px;
-  border: 1px solid #ddd;
-  border-radius: 6px;
-  font-size: 16px;
-}
-
-.botoes-formulario {
-  display: flex;
-  gap: 10px;
-  margin-top: 20px;
-}
-
-.botoes-formulario button {
-  padding: 10px 18px;
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.botao-salvar {
-  border: none;
-}
-
-.erro {
-  margin-bottom: 20px;
-}
-
-
-/* TABELA */
-
-.tabela-container {
-  overflow-x: auto;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-th,
-td {
-  padding: 15px;
-  text-align: left;
-  border-bottom: 1px solid #ddd;
-}
-
-.acoes {
-  display: flex;
-  gap: 10px;
-}
-
-.acoes button {
-  padding: 6px 10px;
-  cursor: pointer;
-}
-
-
-/* RESPONSIVIDADE */
-
-@media (max-width: 700px) {
-
-  .cabecalho {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 15px;
-  }
-
-}
-
-</style>
